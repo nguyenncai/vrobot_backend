@@ -29,6 +29,10 @@ void VRobotInfo::Initialize() {
       kCurrentMapTopic, rclcpp::SensorDataQoS(),
       std::bind(&VRobotInfo::current_map_callback, this,
                 std::placeholders::_1));
+  mission_state_subscriber_ = node_->create_subscription<ActionState>(
+      kMissionStateTopic, rclcpp::SensorDataQoS(),
+      std::bind(&VRobotInfo::mission_state_callback, this,
+                std::placeholders::_1));
 
   timer_ = node_->create_wall_timer(
       0.5s, std::bind(&VRobotInfo::timer_callback, this));
@@ -37,12 +41,11 @@ void VRobotInfo::Initialize() {
   tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 }
 
-
-
 void VRobotInfo::scan_callback(const PointCloud2::SharedPtr msg) {
-  if (node_->count_publishers(kScanMatcherTopic) == 0) return;
+  if (node_->count_publishers(kScanMatcherTopic) == 0)
+    return;
 
-  std::string x_data, y_data;
+  std::string       x_data, y_data;
   std::stringstream ss;
 
   for (size_t i = 0; i < msg->width; i++) {
@@ -52,16 +55,20 @@ void VRobotInfo::scan_callback(const PointCloud2::SharedPtr msg) {
     memcpy(&x, &msg->data[point_offset + msg->fields[0].offset], sizeof(float));
     memcpy(&y, &msg->data[point_offset + msg->fields[1].offset], sizeof(float));
 
-    ss.str(""); ss << std::fixed << std::setprecision(2) << x;
+    ss.str("");
+    ss << std::fixed << std::setprecision(2) << x;
     x_data += ss.str() + " ";
 
-    ss.str(""); ss << std::fixed << std::setprecision(2) << y;
+    ss.str("");
+    ss << std::fixed << std::setprecision(2) << y;
     y_data += ss.str() + " ";
   }
 
   // Xoá dấu cách cuối cùng
-  if (!x_data.empty()) x_data.pop_back();
-  if (!y_data.empty()) y_data.pop_back();
+  if (!x_data.empty())
+    x_data.pop_back();
+  if (!y_data.empty())
+    y_data.pop_back();
 
   {
     std::lock_guard<std::mutex> lock(mutex_scan_);
@@ -69,7 +76,6 @@ void VRobotInfo::scan_callback(const PointCloud2::SharedPtr msg) {
     scan_json_["y"] = y_data;
   }
 }
-
 
 // void VRobotInfo::scan_callback(const PointCloud2::SharedPtr msg) {
 //   if (node_->count_publishers(kScanMatcherTopic) == 0) {
@@ -155,16 +161,17 @@ Json::Value VRobotInfo::get_scan_json() {
 }
 
 void VRobotInfo::timer_callback() {
-  auto robot_pose_json   = get_robot_pose_json();
-  auto scan_json         = get_scan_json();
-  auto map_manager_state = get_map_manager_state();
+  auto robot_pose_json      = get_robot_pose_json();
+  auto scan_json            = get_scan_json();
+  auto map_manager_state    = get_map_manager_state();
   auto current_map_metadata = get_current_map_metadata();
 
   Json::Value ret(Json::objectValue);
   ret["location"] = robot_pose_json;
   ret["laser"]    = scan_json;
   ret["mode"]     = map_manager_state;
-  ret["map"] = current_map_metadata;
+  ret["map"]      = current_map_metadata;
+  ret["mission"]  = mission_state_json_;
 
   std::string message = ret.toStyledString();
   timer_callback_(message);
@@ -175,21 +182,34 @@ std::string VRobotInfo::get_map_manager_state() {
   return map_manager_state_;
 }
 
-Json::Value VRobotInfo::get_current_map_metadata(){
+Json::Value VRobotInfo::get_current_map_metadata() {
   std::lock_guard<std::mutex> lock(mutex_map_manager_state_);
-  Json::Value metadata(Json::objectValue);
-  metadata["resolution"] = current_map_metadata_.resolution;
-  metadata["width"] = current_map_metadata_.width;
-  metadata["height"] = current_map_metadata_.height;
+  Json::Value                 metadata(Json::objectValue);
+  metadata["resolution"]              = current_map_metadata_.resolution;
+  metadata["width"]                   = current_map_metadata_.width;
+  metadata["height"]                  = current_map_metadata_.height;
   metadata["origin"]["position"]["x"] = current_map_metadata_.origin.position.x;
   metadata["origin"]["position"]["y"] = current_map_metadata_.origin.position.y;
   metadata["origin"]["position"]["z"] = current_map_metadata_.origin.position.z;
-  metadata["origin"]["orientation"]["w"] = current_map_metadata_.origin.orientation.w;
-  metadata["origin"]["orientation"]["x"] = current_map_metadata_.origin.orientation.x;
-  metadata["origin"]["orientation"]["y"] = current_map_metadata_.origin.orientation.y;
-  metadata["origin"]["orientation"]["z"] = current_map_metadata_.origin.orientation.z;
+  metadata["origin"]["orientation"]["w"] =
+      current_map_metadata_.origin.orientation.w;
+  metadata["origin"]["orientation"]["x"] =
+      current_map_metadata_.origin.orientation.x;
+  metadata["origin"]["orientation"]["y"] =
+      current_map_metadata_.origin.orientation.y;
+  metadata["origin"]["orientation"]["z"] =
+      current_map_metadata_.origin.orientation.z;
 
   return metadata;
+}
+
+void VRobotInfo::mission_state_callback(const ActionState::SharedPtr msg) {
+  if (node_->count_publishers(kMissionStateTopic) == 0) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(mutex_mission_state_);
+  mission_state_json_["state"]     = msg->state;
+  mission_state_json_["action_id"] = msg->action_id;
 }
 
 } // namespace vrobot_backend

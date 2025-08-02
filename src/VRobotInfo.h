@@ -20,10 +20,13 @@
 #include <vrobot_map_manager/msg/detail/map_manager_state__struct.hpp>
 #include <vrobot_map_manager/msg/map_manager_state.hpp>
 
+#include <vrobot_mission/msg/action_state.hpp>
+
 constexpr char kScanMatcherTopic[]     = "/scan_matched_points2";
 constexpr char kTrackedPoseTopic[]     = "/tracked_pose";
 constexpr char kMapManagerStateTopic[] = "/map_manager/state";
 constexpr char kCurrentMapTopic[]      = "/map/current_map/info";
+constexpr char kMissionStateTopic[]    = "/vrobot/mission/state";
 
 const rclcpp::Logger kLogger = rclcpp::get_logger("robot_info");
 
@@ -31,6 +34,7 @@ using geometry_msgs::msg::PoseStamped;
 using nav_msgs::msg::MapMetaData;
 using sensor_msgs::msg::PointCloud2;
 using vrobot_map_manager::msg::MapManagerState;
+using vrobot_mission::msg::ActionState;
 
 using namespace drogon;
 
@@ -56,6 +60,7 @@ private:
   void map_manager_state_callback(const MapManagerState::SharedPtr msg);
   void timer_callback();
   void current_map_callback(const MapMetaData::SharedPtr msg);
+  void mission_state_callback(const ActionState::SharedPtr msg);
 
 private:
   rclcpp::Node::SharedPtr                      node_;
@@ -65,6 +70,7 @@ private:
   rclcpp::Subscription<MapManagerState>::SharedPtr
                                                map_manager_state_subscriber_;
   rclcpp::Subscription<MapMetaData>::SharedPtr current_map_subscriber_;
+  rclcpp::Subscription<ActionState>::SharedPtr mission_state_subscriber_;
 
   std::shared_ptr<tf2_ros::Buffer>            tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
@@ -75,9 +81,11 @@ private:
   std::mutex mutex_scan_;
   std::mutex mutex_robot_pose_;
   std::mutex mutex_map_manager_state_;
+  std::mutex mutex_mission_state_;
 
   Json::Value scan_json_;
   Json::Value robot_pose_json_;
+  Json::Value mission_state_json_;
   std::string map_manager_state_;
   MapMetaData current_map_metadata_;
 };

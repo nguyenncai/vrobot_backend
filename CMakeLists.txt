@@ -22,6 +22,7 @@ set(THIS_PACKAGE_DEPENDENCIES
   std_msgs        
   vrobot_map_manager
   nav2_util
+  vrobot_mission
 )
 foreach(DEPENDENCY ${THIS_PACKAGE_DEPENDENCIES})
   find_package(${DEPENDENCY} REQUIRED)
